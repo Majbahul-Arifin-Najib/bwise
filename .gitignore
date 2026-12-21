@@ -1,0 +1,33 @@
+# Node.js / React
+node_modules/
+dist/
+build/
+*.local
+
+# Environment variables
+.env
+.env.*
+*.env
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+backend/instance/
+
+# Python
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log

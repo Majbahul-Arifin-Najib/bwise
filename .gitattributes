@@ -1,0 +1,2 @@
+# Windows scripts need Windows line endings on every computer.
+*.bat text eol=crlf

@@ -1,0 +1,88 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+
+/* Colours sampled from screenshots of the Figma file. */
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-login-bar: #e1945f;
+  --color-app-bar: #dc7d38;
+  --color-app-chip: #e8aa7d;
+  --color-nav: #090660;
+
+  --color-canvas: #f3f4f6;
+  --color-ink: #132630;
+  --color-muted: #6b7280;
+  --color-line: #e2e4e8;
+
+  --color-action: #cc4a12;
+  --color-action-hover: #ab3c0d;
+  --color-action-soft: #fff1e8;
+  --color-danger: #dc2626;
+  --color-danger-hover: #b91c1c;
+  --color-danger-text: #b91c1c;
+}
+
+@layer base {
+  body {
+    @apply bg-canvas font-sans text-ink;
+  }
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+}
+
+/* The AutoCAD-style plan of a design suggestion (feature 3.7): dark on screen, light on paper. */
+.cad {
+  --cad-bg: #1f2329;
+  --cad-wall: #8b939c;
+  --cad-line: #e5e7eb;
+  --cad-door: #facc15;
+  --cad-glass: #60a5fa;
+  --cad-furn: #c084fc;
+  --cad-name: #f3f4f6;
+  --cad-size: #22d3ee;
+  --cad-area: #4ade80;
+  --cad-dim: #22d3ee;
+  --cad-select: rgb(249 115 22 / 0.28);
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+  body * {
+    visibility: hidden;
+  }
+  .print-plan,
+  .print-plan * {
+    visibility: visible;
+  }
+  .print-plan {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    border: 0;
+    --cad-bg: #ffffff;
+    --cad-wall: #9ca3af;
+    --cad-line: #111827;
+    --cad-door: #a16207;
+    --cad-glass: #1d4ed8;
+    --cad-furn: #7e22ce;
+    --cad-name: #111827;
+    --cad-size: #0e7490;
+    --cad-area: #15803d;
+    --cad-dim: #0e7490;
+    --cad-select: transparent;
+    color: #111827;
+  }
+  .print-plan aside,
+  .print-plan aside * {
+    color: #111827 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
