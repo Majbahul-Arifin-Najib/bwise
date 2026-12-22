@@ -16,14 +16,20 @@ ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "backend"
 PYTHON = BACKEND / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 MIN_PASSWORD = 8
+# Optional: paste the address into this file instead of the Terminal. Git ignores it.
+ADDRESS_FILE = BACKEND / ".env.online"
 
 
 def main():
     if not PYTHON.exists():
         sys.exit("Run setup first: python3 tools/setup.py")
-    print("Paste the online database address and press Enter.")
-    print("It stays hidden while you paste, because it contains the database password.")
-    pasted = getpass.getpass("Address: ")
+    if ADDRESS_FILE.exists() and "://" in ADDRESS_FILE.read_text(encoding="utf-8"):
+        print(f"Reading the address from backend/{ADDRESS_FILE.name}")
+        pasted = ADDRESS_FILE.read_text(encoding="utf-8")
+    else:
+        print("Paste the online database address and press Enter.")
+        print("It stays hidden while you paste, because it contains the database password.")
+        pasted = getpass.getpass("Address: ")
     # Neon's "Copy snippet" can add text around the address, such as psql '...' or DATABASE_URL='...'.
     found = re.search(r"postgres(?:ql)?://[^\s'\"`]+", pasted)
     if not found:
