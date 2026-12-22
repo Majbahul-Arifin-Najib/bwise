@@ -1,27 +1,47 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "vite",
-  "installCommand": "npm ci",
-  "buildCommand": "npm run build",
-  "outputDirectory": "dist",
   "regions": [
     "sin1"
   ],
-  "functions": {
-    "api/index.py": {
-      "maxDuration": 120,
-      "includeFiles": "{backend/app/**,shared/**}",
-      "excludeFiles": "{node_modules/**,src/**,dist/**,backend/tests/**,backend/.venv/**,backend/instance/**,**/*.db,tools/**}"
+  "services": {
+    "web": {
+      "root": "./",
+      "framework": "vite",
+      "installCommand": "npm ci",
+      "buildCommand": "npm run build",
+      "outputDirectory": "dist",
+      "rewrites": [
+        {
+          "source": "/(.*)",
+          "destination": "/index.html"
+        }
+      ]
+    },
+    "api": {
+      "root": "backend/",
+      "framework": "flask",
+      "entrypoint": "wsgi:app",
+      "buildCommand": "rm -rf shared && cp -R ../shared shared",
+      "functions": {
+        "**/*.py": {
+          "maxDuration": 120,
+          "excludeFiles": "{tests/**,.venv/**,instance/**,**/*.db,.env,.env.*}"
+        }
+      }
     }
   },
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "/api/index"
+      "destination": {
+        "service": "api"
+      }
     },
     {
       "source": "/(.*)",
-      "destination": "/index.html"
+      "destination": {
+        "service": "web"
+      }
     }
   ]
 }

@@ -89,8 +89,9 @@ Open the `.dxf` file in AutoCAD with File > Open (set the file type to DXF), or 
 ## Put it online for free (Vercel + Neon)
 
 The React site and the Flask API deploy together on Vercel's free Hobby plan (for personal,
-non-commercial projects). The database is Neon's free PostgreSQL. `vercel.json`, `api/index.py` and the
-root `requirements.txt` set this up; keep that file in step with `backend/requirements.txt`.
+non-commercial projects). The database is Neon's free PostgreSQL. `vercel.json` sets this up with Vercel
+Services: the site is one service, and the Flask API in `backend/` (started from `backend/wsgi.py`)
+is another that gets every request under `/api/`.
 
 **1. Database on Neon.** Sign up at https://neon.com (free, no card) and create a project. On its
 dashboard choose **Connect**, turn on **Connection pooling**, and copy the `postgresql://...` address.

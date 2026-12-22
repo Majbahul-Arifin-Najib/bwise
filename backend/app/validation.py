@@ -10,9 +10,13 @@ from flask import request
 from . import ApiError
 from .models import DHAKA
 
-OPTIONS = json.loads(
-    (Path(__file__).resolve().parents[2] / "shared" / "options.json").read_text(encoding="utf-8")
+# shared/options.json sits beside backend/; on Vercel a copy is put inside backend/ when it builds.
+_HERE = Path(__file__).resolve()
+_OPTIONS_FILE = next(
+    (p for p in (_HERE.parents[2] / "shared" / "options.json", _HERE.parents[1] / "shared" / "options.json") if p.exists()),
+    _HERE.parents[2] / "shared" / "options.json",
 )
+OPTIONS = json.loads(_OPTIONS_FILE.read_text(encoding="utf-8"))
 EMAIL = re.compile(r"[^\s@]+@[^\s@.]+(\.[^\s@.]+)+")
 MIN_PASSWORD, MAX_PASSWORD = 8, 128
 LIMIT = Decimal(10) ** 12

@@ -31,3 +31,6 @@ __pycache__/
 
 # Logs
 *.log
+# Vercel (backend/shared is a copy made while Vercel builds)
+.vercel/
+backend/shared/
