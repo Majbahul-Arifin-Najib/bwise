@@ -6,9 +6,11 @@ in the terminal history. Run setup first, so backend/.venv exists. Safe to run a
 """
 import getpass
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "backend"
@@ -19,12 +21,21 @@ MIN_PASSWORD = 8
 def main():
     if not PYTHON.exists():
         sys.exit("Run setup first: python3 tools/setup.py")
-    url = getpass.getpass("Paste the online database address (postgresql://...) and press Enter: ")
-    url = url.strip().strip("'\"")
-    if not url.startswith(("postgresql://", "postgres://")):
-        sys.exit("That is not a postgresql:// address. Copy it again from Neon (Connect, then Copy snippet).")
-    if "@localhost" in url or "@127.0.0.1" in url:
+    print("Paste the online database address and press Enter.")
+    print("It stays hidden while you paste, because it contains the database password.")
+    pasted = getpass.getpass("Address: ")
+    # Neon's "Copy snippet" can add text around the address, such as psql '...' or DATABASE_URL='...'.
+    found = re.search(r"postgres(?:ql)?://[^\s'\"`]+", pasted)
+    if not found:
+        sys.exit(
+            "No postgresql:// address was found in what you pasted. In Neon choose Connect, keep "
+            "'Connection string' selected, press Copy snippet, then run this again."
+        )
+    url = found.group(0)
+    host = urlsplit(url).hostname or ""
+    if host in ("localhost", "127.0.0.1", "::1"):
         sys.exit("That is a database on this computer. Paste the online (Neon) address instead.")
+    print(f"Got it: the database at {host}")
     password = getpass.getpass(f"Choose a password for the sample accounts ({MIN_PASSWORD} or more characters): ")
     if len(password) < MIN_PASSWORD:
         sys.exit(f"The password needs {MIN_PASSWORD} or more characters. Run this again.")
@@ -35,7 +46,10 @@ def main():
         print(f"\n== {command}", flush=True)
         result = subprocess.run([str(PYTHON), "-m", "flask", "--app", "app", command], cwd=BACKEND, env=env)
         if result.returncode and command != "seed-demo":
-            sys.exit(f"\n{command} failed. The message above says why.")
+            sys.exit(
+                f"\n{command} failed. The message above says why. If it cannot connect, copy the address "
+                "again from Neon (the project may have a new password), check the internet, and run this again."
+            )
     print("\nThe online database is ready. On the website, log in with a sample account, such as")
     print("rahman@buildwise.example, and the password you just chose.")
 
