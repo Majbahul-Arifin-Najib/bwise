@@ -43,6 +43,23 @@ def _database_url(url):
     return url
 
 
+def _missing_settings(missing):
+    """Says which settings are missing. On Vercel it also says where it looked, with names only, never values."""
+    names = " and ".join(missing)
+    if not os.environ.get("VERCEL"):
+        return f"Set {names} in backend/.env (see backend/.env.example)."
+    state = "; ".join(f"{name} is {'empty' if name in os.environ else 'not set'}" for name in missing)
+    similar = sorted(
+        name for name in os.environ
+        if re.search(r"DATABASE|POSTGRES|SECRET|NEON|(^|_)PG", name, re.I) and not name.startswith(("AWS_", "VERCEL_"))
+    )
+    seen = f" Similar names it can see: {', '.join(similar)}." if similar else ""
+    return (
+        f"{state} for this Vercel deployment, which is a {os.environ.get('VERCEL_ENV', 'unknown')} deployment. "
+        f"In the project's Settings > Environment Variables, add {names} for that environment, then redeploy.{seen}"
+    )
+
+
 def create_app(config=None):
     load_dotenv()
     config = config or {}
@@ -61,11 +78,10 @@ def create_app(config=None):
         MAX_CONTENT_LENGTH=1024 * 1024,
         TESTING=config.get("TESTING", False),
     )
-    for name in ("SQLALCHEMY_DATABASE_URI", "SECRET_KEY"):
-        if not app.config[name]:
-            raise RuntimeError(
-                "Set DATABASE_URL and SECRET_KEY in backend/.env (see backend/.env.example)."
-            )
+    missing = [name for name, key in (("DATABASE_URL", "SQLALCHEMY_DATABASE_URI"), ("SECRET_KEY", "SECRET_KEY"))
+               if not app.config[key]]
+    if missing:
+        raise RuntimeError(_missing_settings(missing))
     db.init_app(app)
 
     from . import advice, auth, cli, costs, designs_, estimations, marketplace, messages, offers, products, projects
