@@ -86,6 +86,43 @@ Open the `.dxf` file in AutoCAD with File > Open (set the file type to DXF), or 
 | "Port is already in use" | The app is already open in another window, or another program uses port 5000 or 5173 |
 | Pages fail after getting newer code | Run `setup.bat` again |
 
+## Put it online for free (Vercel + Neon)
+
+The React site and the Flask API deploy together on Vercel's free Hobby plan (for personal,
+non-commercial projects). The database is Neon's free PostgreSQL. `vercel.json`, `api/index.py` and the
+root `requirements.txt` set this up; keep that file in step with `backend/requirements.txt`.
+
+**1. Database on Neon.** Sign up at https://neon.com (free, no card) and create a project. On its
+dashboard choose **Connect**, turn on **Connection pooling**, and copy the `postgresql://...` address.
+
+**2. Fill the Neon database once**, from this folder on your computer (Mac or Linux; setup must have run
+before). Paste the Neon address and choose a password for the sample accounts:
+
+```bash
+cd backend
+export DATABASE_URL='PASTE_THE_NEON_ADDRESS' SECRET_KEY=setup DEMO_PASSWORD='SAMPLE_ACCOUNTS_PASSWORD'
+.venv/bin/python -m flask --app app init-db
+.venv/bin/python -m flask --app app seed-demo
+.venv/bin/python -m flask --app app seed-reviews
+```
+
+Do not run `import-sqlite` for the online site: `buildwise.db` has real sellers' phone numbers and emails.
+
+**3. Site on Vercel.** Sign in at https://vercel.com with GitHub, choose **Add New → Project** and import
+this repository. Leave the build settings as they are (`vercel.json` sets them). Under **Environment
+Variables** add:
+
+| Name | Value |
+|---|---|
+| `DATABASE_URL` | The Neon address from step 1 |
+| `SECRET_KEY` | A new random value: `python3 -c "import secrets; print(secrets.token_hex(32))"` |
+| `COOKIE_SECURE` | `1` |
+| `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL` | As in `backend/.env`, for AI budget suggestions |
+| `ANTHROPIC_API_KEY` | Optional, for the AI 3D design |
+
+Choose **Deploy**. Every push to `main` deploys again. Log in with the sample accounts and the password
+from step 2.
+
 ## What is in each folder
 
 | Folder | What is in it |

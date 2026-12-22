@@ -49,6 +49,8 @@ def create_app(config=None):
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE") == "1",
         PERMANENT_SESSION_LIFETIME=timedelta(days=7),
+        # Hosted databases such as Neon close idle connections; check each one before use.
+        SQLALCHEMY_ENGINE_OPTIONS={"pool_pre_ping": True, "pool_recycle": 300},
         MAX_CONTENT_LENGTH=1024 * 1024,
         TESTING=config.get("TESTING", False),
     )
