@@ -1,5 +1,3 @@
-# buildwise_moureen
-
 # BuildWise
 
 React + Tailwind CSS (Vite) front end, Flask API, PostgreSQL database.
