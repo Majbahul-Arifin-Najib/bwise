@@ -23,9 +23,13 @@ ADDRESS_FILE = BACKEND / ".env.online"
 def main():
     if not PYTHON.exists():
         sys.exit("Run setup first: python3 tools/setup.py")
-    if ADDRESS_FILE.exists() and "://" in ADDRESS_FILE.read_text(encoding="utf-8"):
+    if ADDRESS_FILE.exists() and any(
+        "://" in line and not line.lstrip().startswith("#")
+        for line in ADDRESS_FILE.read_text(encoding="utf-8").splitlines()
+    ):
         print(f"Reading the address from backend/{ADDRESS_FILE.name}")
-        pasted = ADDRESS_FILE.read_text(encoding="utf-8")
+        lines = ADDRESS_FILE.read_text(encoding="utf-8").splitlines()
+        pasted = "\n".join(line for line in lines if not line.lstrip().startswith("#"))
     else:
         print("Paste the online database address and press Enter.")
         print("It stays hidden while you paste, because it contains the database password.")
