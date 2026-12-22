@@ -1,7 +1,7 @@
 """AI 3D design suggestion for a project (feature 3.7).
 
-The project manager fills in a brief. Gemini suggests a layout, BuildWise checks it and sends the
-hard problems back to Gemini to fix (at most twice), then works out the walls, sizes, furniture,
+The project manager fills in a brief. Claude suggests a layout, BuildWise checks it and sends the
+hard problems back to Claude to fix (at most twice), then works out the walls, sizes, furniture,
 checks and quantities itself. Only the latest suggestion per project is kept.
 """
 import io

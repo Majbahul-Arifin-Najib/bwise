@@ -42,32 +42,37 @@ To try messaging or offers, log in as Rahman in one browser and as Karim in a pr
 If you set up the app before the Uttara and Banani accounts existed, run `setup.bat` again to add them.
 Setup also adds a few sample seller reviews for the best sellers page, if there are no reviews yet.
 
-### AI budget suggestions
+### AI features (Claude)
 
-The AI budget suggestion page uses Google's Gemini Developer API Interactions API with the free-tier
-`gemini-3.5-flash-lite` model. Requests are stateless and are not stored as Gemini interactions.
-Everything else works without it. Get an API key from [Google AI Studio](https://aistudio.google.com/apikey)
-and add it to `backend/.env`:
+Both AI features, the budget suggestion and the 3D design suggestion, use Claude through the Anthropic API.
+Everything else works without it. Create an API key in the [Claude Console](https://platform.claude.com)
+under **API Keys** and add it to `backend/.env`:
 
 ```env
-GEMINI_API_KEY=your-gemini-api-key
+ANTHROPIC_API_KEY=your-claude-api-key
 ```
 
-Then restart the app. Keep the key in `backend/.env`; never put it in frontend code or commit it. Suggestions
-send estimation items, quantities, marketplace prices and seller names to Google. Free-tier usage has quotas,
-and Google may use free-tier prompts to improve its products.
+Then restart the app. Keep the key in `backend/.env`; never put it in frontend code or commit it. Each
+suggestion is a request billed to the Anthropic account that owns the key. The request code is in
+`backend/app/claude.py`.
+
+### AI budget suggestions
+
+The budget suggestion page asks Claude (`claude-haiku-5-5`, fast and inexpensive; set `CLAUDE_ADVICE_MODEL` to
+change it) to explain the expected cost that BuildWise calculated. It sends estimation items, quantities,
+marketplace prices and seller names to Anthropic.
 
 ### AI 3D design suggestion
 
 Open a project and choose **AI 3D Design**. Fill in the brief (plot size, floors, flats, bedrooms, parking and
-extras) and choose **Suggest a design**. Gemini suggests where the rooms, doors and windows go; BuildWise checks
-the layout, sends hard mistakes back to Gemini to fix (at most twice), and works out the walls, clear sizes,
+extras) and choose **Suggest a design**. Claude suggests where the rooms, doors and windows go; BuildWise checks
+the layout, sends hard mistakes back to Claude to fix (at most twice), and works out the walls, clear sizes,
 furniture and material quantities itself. Everything else in the app works without AI. It uses the same
-`GEMINI_API_KEY` as the budget suggestions above, and the model in `GEMINI_FALLBACK_MODEL` (or
-`GEMINI_DESIGN_MODEL`, if you set it).
+`ANTHROPIC_API_KEY` as the budget suggestions, with `claude-sonnet-5-5` (set `CLAUDE_DESIGN_MODEL` to change it).
 
-Each suggestion makes one Gemini request, plus up to two more when mistakes are sent back to be fixed, all counted
-against the free-tier quota. It sends the brief, including the notes you type, to Google. It can take a few minutes.
+Each suggestion makes one Claude request, plus up to two more when mistakes are sent back to be fixed. It sends
+the brief, including the notes you type, to Anthropic. It can take a few minutes; all the requests for one
+suggestion share a 270-second limit, so it ends before Vercel's 300-second limit stops it.
 
 The layout is a concept, not a structural design. Have an architect and an engineer check it before building.
 
@@ -115,7 +120,7 @@ Variables** add:
 | `DATABASE_URL` | The Neon address from step 1 |
 | `SECRET_KEY` | A new random value: `python3 -c "import secrets; print(secrets.token_hex(32))"` |
 | `COOKIE_SECURE` | `1` |
-| `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL` | As in `backend/.env`, for AI budget suggestions and the AI 3D design |
+| `ANTHROPIC_API_KEY` | Your Claude API key, for AI budget suggestions and the AI 3D design |
 
 Choose **Deploy**. Every push to `main` deploys again. Log in with the sample accounts and the password
 from step 2.
@@ -154,7 +159,7 @@ and rebuilt on this app's login, database and offers. Their code is in `backend/
 `MyRequirementsPage.jsx`, `NearbySellersPage.jsx` and `BestSellersPage.jsx`, with `src/components/RequirementForm.jsx`,
 `SellersMap.jsx`, `SellerReviews.jsx` and `Stars.jsx`. The map uses OpenStreetMap, so it needs the internet.
 
-The design code (3.7) is in `backend/app/designs_.py` (API), `design_ai_.py` (the Gemini request), `design_geometry_.py`
+The design code (3.7) is in `backend/app/designs_.py` (API), `design_ai_.py` (the Claude request), `design_geometry_.py`
 (walls, sizes, checks and quantities, no AI) and `design_dxf_.py` (the AutoCAD file), and in
 `src/pages/DesignPage_.jsx`, `src/components/DesignViewer3D_.jsx` and `src/components/FloorPlanCad_.jsx`.
 Member-1's own files (the 3D design feature) end in an underscore, such as `DesignPage_.jsx`, so they are easy to tell apart.
