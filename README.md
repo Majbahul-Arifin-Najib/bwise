@@ -95,16 +95,14 @@ root `requirements.txt` set this up; keep that file in step with `backend/requir
 **1. Database on Neon.** Sign up at https://neon.com (free, no card) and create a project. On its
 dashboard choose **Connect**, turn on **Connection pooling**, and copy the `postgresql://...` address.
 
-**2. Fill the Neon database once**, from this folder on your computer (Mac or Linux; setup must have run
-before). Paste the Neon address and choose a password for the sample accounts:
+**2. Fill the Neon database once**, from this folder on your computer (setup must have run before):
 
 ```bash
-cd backend
-export DATABASE_URL='PASTE_THE_NEON_ADDRESS' SECRET_KEY=setup DEMO_PASSWORD='SAMPLE_ACCOUNTS_PASSWORD'
-.venv/bin/python -m flask --app app init-db
-.venv/bin/python -m flask --app app seed-demo
-.venv/bin/python -m flask --app app seed-reviews
+python3 tools/fill_online_db.py
 ```
+
+It asks for the Neon address and a password for the sample accounts, without showing them, then creates
+the tables and adds the sample data and reviews. It is safe to run again.
 
 Do not run `import-sqlite` for the online site: `buildwise.db` has real sellers' phone numbers and emails.
 
