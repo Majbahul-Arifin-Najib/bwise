@@ -12,11 +12,12 @@ React + Tailwind CSS (Vite) front end, Flask API, PostgreSQL database.
 |---|---|
 | [Python 3.10 or newer](https://www.python.org/downloads/) | Tick "Add python.exe to PATH" in the installer |
 | [Node.js LTS](https://nodejs.org/) | Default options |
-| [PostgreSQL](https://www.postgresql.org/download/windows/) | Optional; SQLite is used automatically when PostgreSQL is not configured |
+| [PostgreSQL](https://www.postgresql.org/download/) | Remember the password you choose for the `postgres` user |
 
-**2. Double-click `setup.bat`.** It needs the internet and takes a few minutes. If no database
-configuration exists, it uses a local SQLite database automatically. It asks for a password of your
-choice for the sample accounts.
+**2. Double-click `setup.bat`.** It needs the internet and takes a few minutes. It asks for your
+PostgreSQL password (or a full `postgresql://` address), and for a password of your choice for the
+sample accounts. If you press Enter at the PostgreSQL question, it uses a SQLite file instead. A computer
+already set up with SQLite is asked again each time, so it can move to PostgreSQL.
 
 **3. Double-click `start.bat`** each time you want to use the app. It opens http://localhost:5173.
 Keep its window open, and press Ctrl+C in it to stop.
@@ -150,6 +151,6 @@ The tests erase the database they use, so they need a separate one whose name en
 
 ```powershell
 cd backend
-$env:TEST_DATABASE_URL = "postgresql://postgres:YOUR_PASSWORD@localhost:5432/buildwise_test"
+$env:TEST_DATABASE_URL = "postgresql://postgres:YOUR_PASSWORD@localhost:5432/bwise_test"
 .venv\Scripts\python -m pytest
 ```

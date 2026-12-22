@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "backend"
@@ -63,23 +64,80 @@ def install_backend():
         "--disable-pip-version-check", "-r", "requirements.txt", cwd=BACKEND)
 
 
+SQLITE_URL = "sqlite:///bwise.db"
+
+
+def read_env():
+    return ENV_FILE.read_text(encoding="utf-8") if ENV_FILE.exists() else ""
+
+
+def database_url(text):
+    for line in text.splitlines():
+        if line.startswith("DATABASE_URL="):
+            return line.split("=", 1)[1].strip().strip("'\"")
+    return ""
+
+
+def with_database_url(text, url):
+    """The .env text with DATABASE_URL set to url. SECRET_KEY, API keys and other lines are kept."""
+    lines = text.splitlines()
+    setting = f"DATABASE_URL='{url}'"
+    for index, line in enumerate(lines):
+        if line.startswith("DATABASE_URL="):
+            lines[index] = setting
+            break
+    else:
+        lines.insert(0, setting)
+    if not any(line.startswith("SECRET_KEY=") and line.split("=", 1)[1].strip() for line in lines):
+        lines = [line for line in lines if not line.startswith("SECRET_KEY=")]
+        lines.insert(1, f"SECRET_KEY={secrets.token_hex(32)}")
+    if not any(line.startswith("COOKIE_SECURE=") for line in lines):
+        lines.append("COOKIE_SECURE=0")
+    return "\n".join(lines) + "\n"
+
+
+def ask_database(on_sqlite):
+    print("\n== Database")
+    if on_sqlite:
+        print("This computer uses a SQLite file (backend/instance/bwise.db) instead of PostgreSQL.")
+        print("To switch to PostgreSQL, enter its details below. Data added while on SQLite stays in that file.")
+        print("Press Enter without typing anything to keep using SQLite.")
+    else:
+        print("BuildWise uses PostgreSQL. Enter the password you chose when installing it.")
+        print("Press Enter without typing anything to use a SQLite file instead.")
+    print("(On a Mac with Homebrew or Postgres.app there may be no password: paste a full address instead,")
+    print(" for example postgresql://YOUR_MAC_USERNAME@localhost:5432/bwise)")
+    answer = ask_secret("PostgreSQL password or address: ")
+    if not answer:
+        return None
+    if answer.startswith(("postgres://", "postgresql://")):
+        return answer
+    return f"postgresql://postgres:{quote(answer, safe='')}@localhost:5432/bwise"
+
+
 def connect_database():
-    """Makes backend/.env if needed, and creates the database if it does not exist."""
-    is_new = not ENV_FILE.exists()
-    if is_new:
-        print("\n== Database")
-        print("No PostgreSQL configuration was found.")
-        print("Using the built-in SQLite database for this environment.")
-        url = "sqlite:///bwise.db"
-        ENV_FILE.write_text(
-            f"DATABASE_URL='{url}'\nSECRET_KEY={secrets.token_hex(32)}\nCOOKIE_SECURE=0\n",
-            encoding="utf-8",
-        )
+    """Points backend/.env at PostgreSQL (or SQLite if the user chooses) and creates the database."""
+    before = read_env()
+    current = database_url(before)
+    if not current or current.startswith("sqlite"):
+        chosen = ask_database(on_sqlite=bool(current))
+        if chosen is None:
+            chosen = current or SQLITE_URL
+            print("Using SQLite." if not current else "Keeping SQLite.")
+        if chosen != current:
+            ENV_FILE.write_text(with_database_url(before, chosen), encoding="utf-8")
     if flask("create-db").returncode:
-        if is_new:
-            ENV_FILE.unlink()
-            raise SetupError("Could not use the database. Check that PostgreSQL is running, then run setup again.")
-        raise SetupError("Could not use the database. Check backend/.env, or delete that file and run setup again.")
+        if read_env() != before:
+            # Put the old settings back, so a wrong password does not lose them.
+            if before:
+                ENV_FILE.write_text(before, encoding="utf-8")
+            else:
+                ENV_FILE.unlink()
+            raise SetupError(
+                "Could not connect to PostgreSQL. Check that it is running and the password or address "
+                "is right, then run setup again."
+            )
+        raise SetupError("Could not use the database. Check DATABASE_URL in backend/.env, then run setup again.")
     if flask("init-db").returncode:
         raise SetupError("Could not create the tables.")
 
@@ -99,9 +157,9 @@ def add_sample_data():
     env = os.environ | {"DEMO_PASSWORD": password}
     if flask("seed-demo", env=env).returncode:
         raise SetupError("Could not add the sample data.")
-    old_data = ROOT / "bwise.db"
+    old_data = ROOT / "buildwise.db"
     if old_data.exists() and flask("import-sqlite", str(old_data), env=env).returncode:
-        raise SetupError("Could not import bwise.db.")
+        raise SetupError("Could not import buildwise.db.")
 
 
 def add_more_sample_data():
