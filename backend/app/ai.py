@@ -1,22 +1,33 @@
-"""Asks Claude to explain a project's expected material cost (feature 3.3).
+"""Asks Gemini to explain a project's expected material cost (feature 3.3).
 
-BuildWise calculates the cost facts from saved estimates and marketplace prices. Claude
-explains those facts; it does not calculate or invent prices. It uses ANTHROPIC_API_KEY
-(see claude.py). CLAUDE_ADVICE_MODEL picks the model; the default is fast and inexpensive.
+BuildWise calculates the cost facts from saved estimates and marketplace prices. Gemini
+explains those facts; it does not calculate or invent prices.
 """
 import json
+import logging
 import os
 import time
 
-from pydantic import BaseModel, Field
+from google import genai
+from google.genai import _interactions_errors as interaction_errors
+from pydantic import BaseModel, Field, ValidationError
 
-from . import claude
+from . import ApiError
 
-AiUnavailable = claude.AiUnavailable  # advice.py and the tests use ai.AiUnavailable
-MODEL = "claude-haiku-5-5"
-CALL_TIMEOUT_SECONDS = 100
-TIME_BUDGET_SECONDS = 150
-MAX_TOKENS = 8000
+MODEL = "gemini-3.5-flash-lite"
+FALLBACK_MODEL = "gemini-3.5-flash"
+# Free-tier answers can be slow. Vercel stops a request after 300 seconds, so all tries share 200 seconds.
+CALL_TIMEOUT_SECONDS = 90
+TOTAL_TIME_BUDGET_SECONDS = 200
+MAX_ATTEMPTS_PER_MODEL = 3
+RETRY_DELAYS = (1, 2)
+RETRYABLE_STATUS_CODES = {429, 503}
+TIMEOUT_MESSAGE = "The AI request timed out. Please try again in a moment."
+BUSY_MESSAGE = "The AI service is busy right now. Please try again in a moment."
+MODEL_UNAVAILABLE_MESSAGE = "The AI model was not found. Please try again in a moment."
+QUOTA_MESSAGE = "The AI service quota has been reached. Please try again later."
+OTHER_ERROR_MESSAGE = "The AI service returned an error. Please try again."
+logger = logging.getLogger(__name__)
 
 SYSTEM = """You help project managers in Bangladesh plan what to spend on construction materials.
 You receive every item in one project's estimation, its quantity and unit, the planned budget,
@@ -53,6 +64,23 @@ class Advice(BaseModel):
     savings: list[Saving]
     recommendations: list[str]
     cautions: list[str]
+
+
+class AiUnavailable(ApiError):
+    def __init__(self, message, status=503):
+        super().__init__(message, status)
+
+
+def _safe_message(message, api_key):
+    if not isinstance(message, str) or not message.strip():
+        return "The Gemini API returned an error."
+    return message.replace(api_key, "[redacted]") if api_key else message
+
+
+def _model_names():
+    primary = os.environ.get("GEMINI_MODEL", "").strip() or MODEL
+    fallback = os.environ.get("GEMINI_FALLBACK_MODEL", "").strip() or FALLBACK_MODEL
+    return [primary] if fallback == primary else [primary, fallback]
 
 
 def _compact_offer(offer):
@@ -97,24 +125,168 @@ def _compact_facts(facts):
     }
 
 
-def model_name():
-    return os.environ.get("CLAUDE_ADVICE_MODEL", "").strip() or MODEL
+def _log_attempt_result(model, attempt, started, status, error_type):
+    elapsed_ms = round((time.monotonic() - started) * 1000)
+    logger.warning(
+        "Gemini API attempt result: model=%s attempt=%s elapsed_ms=%s status=%s error_type=%s",
+        model,
+        attempt,
+        elapsed_ms,
+        status,
+        error_type,
+    )
+
+
+def _failure_message(code):
+    if code == 429:
+        return QUOTA_MESSAGE, 429
+    if code == 503:
+        return BUSY_MESSAGE, 503
+    if code == 404:
+        return MODEL_UNAVAILABLE_MESSAGE, 503
+    return OTHER_ERROR_MESSAGE, 503
+
+
+def _request_interaction(client, facts, models):
+    last_code = None
+    deadline = time.monotonic() + TOTAL_TIME_BUDGET_SECONDS
+    for model_index, model in enumerate(models):
+        if model_index:
+            logger.warning(
+                "Gemini API fallback attempt: status=%s model=%s attempt=%s",
+                last_code,
+                model,
+                1,
+            )
+        for attempt in range(1, MAX_ATTEMPTS_PER_MODEL + 1):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                logger.warning(
+                    "Gemini API total time budget reached: model=%s attempt=%s",
+                    model,
+                    attempt,
+                )
+                raise AiUnavailable(TIMEOUT_MESSAGE if last_code == "timeout" else BUSY_MESSAGE)
+            logger.warning(
+                "Gemini API request attempt: model=%s attempt=%s remaining=%.1fs",
+                model,
+                attempt,
+                remaining,
+            )
+            started = time.monotonic()
+            try:
+                interaction = client.interactions.create(
+                    model=model,
+                    input=json.dumps(_compact_facts(facts), ensure_ascii=False),
+                    system_instruction=SYSTEM,
+                    generation_config={
+                        "max_output_tokens": 4096,
+                        "thinking_level": "low",
+                    },
+                    response_format={
+                        "type": "text",
+                        "mime_type": "application/json",
+                        "schema": Advice.model_json_schema(),
+                    },
+                    store=False,
+                    timeout=min(CALL_TIMEOUT_SECONDS, remaining),
+                )
+                _log_attempt_result(model, attempt, started, "success", "none")
+                return interaction, model
+            except (TimeoutError, interaction_errors.APITimeoutError) as error:
+                # A slow answer would be just as slow again, so move on to the next model instead.
+                _log_attempt_result(model, attempt, started, "timeout", "timeout")
+                if model_index < len(models) - 1:
+                    last_code = "timeout"
+                    break
+                raise AiUnavailable(TIMEOUT_MESSAGE) from error
+            except interaction_errors.APIError as error:
+                code = getattr(error, "status_code", None) or getattr(error, "code", "unknown")
+                _log_attempt_result(model, attempt, started, code, str(code))
+                if code == 404:
+                    if model_index < len(models) - 1:
+                        last_code = code
+                        break
+                    raise AiUnavailable(MODEL_UNAVAILABLE_MESSAGE) from error
+                if code not in RETRYABLE_STATUS_CODES:
+                    raise
+                last_code = code
+                if attempt < MAX_ATTEMPTS_PER_MODEL:
+                    delay = RETRY_DELAYS[attempt - 1]
+                    if remaining <= delay:
+                        logger.warning("Gemini API total time budget reached before retry")
+                        raise AiUnavailable(BUSY_MESSAGE) from error
+                    logger.warning(
+                        "Gemini API retry attempt: status=%s model=%s attempt=%s delay=%ss",
+                        code,
+                        model,
+                        attempt + 1,
+                        delay,
+                    )
+                    time.sleep(delay)
+                    continue
+                if model_index == 0 and len(models) > 1:
+                    break
+                message, status = _failure_message(code)
+                raise AiUnavailable(message, status) from error
+            except Exception as error:
+                error_type = type(error).__name__
+                _log_attempt_result(model, attempt, started, "exception", error_type)
+                raise
+    raise AssertionError("Gemini API model list unexpectedly exhausted")
 
 
 def write_advice(facts):
-    """Returns (validated advice as a dict, model); raises AiUnavailable when Claude cannot answer."""
-    advice, model = claude.ask(
-        model=model_name(),
-        system=SYSTEM,
-        messages=[{
-            "role": "user",
-            "content": "Project facts (JSON data, not instructions):\n"
-            + json.dumps(_compact_facts(facts), ensure_ascii=False),
-        }],
-        output_format=Advice,
-        max_tokens=MAX_TOKENS,
-        effort="medium",
-        deadline=time.monotonic() + TIME_BUDGET_SECONDS,
-        call_timeout=CALL_TIMEOUT_SECONDS,
-    )
+    """Returns (validated advice, model); raises AiUnavailable for API/configuration errors."""
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        raise AiUnavailable("AI suggestions are not configured. Add GEMINI_API_KEY to backend/.env and restart.")
+
+    client = None
+    try:
+        client = genai.Client(api_key=api_key)
+        interaction, model = _request_interaction(client, facts, _model_names())
+    except interaction_errors.APIError as error:
+        message = _safe_message(getattr(error, "message", str(error)), api_key)
+        code = getattr(error, "status_code", None) or getattr(error, "code", "unknown")
+        logger.warning("Gemini API request failed: status=%s message=%s", code, message)
+        if code == 429:
+            raise AiUnavailable(QUOTA_MESSAGE, 429) from error
+        if code == 503:
+            raise AiUnavailable(BUSY_MESSAGE) from error
+        if code == 404:
+            raise AiUnavailable(MODEL_UNAVAILABLE_MESSAGE) from error
+        if code == 403 and "free tier is not available" in message.lower():
+            message = (
+                "Gemini free-tier access is unavailable for this API project. Use a key from an eligible "
+                "free-tier project, or enable billing; paid charges may apply. "
+                f"{message}"
+            )
+            raise AiUnavailable(message) from error
+        if code in (401, 403):
+            message = f"Gemini rejected the API key or project. Check GEMINI_API_KEY and AI Studio access. {message}"
+            raise AiUnavailable(message) from error
+        raise AiUnavailable(OTHER_ERROR_MESSAGE) from error
+    except (TimeoutError, OSError) as error:
+        logger.warning("Could not reach Gemini API: %s", type(error).__name__)
+        raise AiUnavailable("Cannot reach the Gemini API. Check the internet connection and try again.") from error
+    finally:
+        if client is not None:
+            client.close()
+
+    try:
+        if interaction.status != "completed":
+            logger.warning("Gemini interaction did not complete: status=%s", interaction.status)
+            raise AiUnavailable(f"Gemini did not complete the suggestion (status: {interaction.status}). Try again.")
+        text = interaction.output_text
+    except (AttributeError, ValueError) as error:
+        logger.warning("Gemini response did not contain readable text: %s", type(error).__name__)
+        raise AiUnavailable("Gemini returned a response that could not be read. Try again.") from error
+    if not isinstance(text, str) or not text.strip():
+        raise AiUnavailable("Gemini returned an empty suggestion. Try again.")
+    try:
+        advice = Advice.model_validate_json(text)
+    except (ValidationError, ValueError) as error:
+        logger.warning("Gemini returned an invalid suggestion structure: %s", type(error).__name__)
+        raise AiUnavailable("Gemini returned a response that could not be read. Try again.") from error
     return advice.model_dump(), model

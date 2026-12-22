@@ -1,7 +1,7 @@
-"""Claude-assisted budget suggestion for a project (feature 3.3).
+"""Gemini-assisted budget suggestion for a project (feature 3.3).
 
 BuildWise works out the facts (expected cost, budget comparison, the costliest items and
-cheaper sellers) and Claude explains them. The latest suggestion is saved per project.
+cheaper sellers) and Gemini explains them. The latest suggestion is saved per project.
 """
 from decimal import Decimal
 
@@ -23,7 +23,7 @@ def as_number(value):
 
 
 def budget_facts(project, report):
-    """The numbers the suggestion is about. Also shown on the page next to Claude's text."""
+    """The numbers the suggestion is about. Also shown on the page next to Gemini's text."""
     items = report["items"]
     priced = [item for item in items if item["low"]]
     budget = Decimal(str(project.planned_budget))

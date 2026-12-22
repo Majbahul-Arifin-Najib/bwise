@@ -32,34 +32,34 @@ function ApiKeySetup({ message }) {
       <div className="flex items-start gap-3">
         <Info size={20} className="mt-0.5 shrink-0 text-yellow-800" aria-hidden="true" />
         <div className="min-w-0">
-          <h2 className="font-semibold">Claude API key needs attention</h2>
+          <h2 className="font-semibold">Gemini API key needs attention</h2>
           <p role="alert" className="mt-1 text-sm text-muted">
             {message}
           </p>
           <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm">
             <li>
-              Create or copy an API key in the{' '}
+              Create or copy a free-tier API key from{' '}
               <a
-                href="https://platform.claude.com"
+                href="https://aistudio.google.com/apikey"
                 target="_blank"
                 rel="noreferrer"
                 className="font-medium text-action underline"
               >
-                Claude Console
+                Google AI Studio
               </a>
-              , under API Keys.
+              .
             </li>
             <li>
               Add this line to <code>backend/.env</code>, replacing the example value:
               <pre className="mt-2 overflow-x-auto rounded-lg bg-gray-50 px-3 py-2">
-                <code>ANTHROPIC_API_KEY=your-claude-api-key</code>
+                <code>GEMINI_API_KEY=your-gemini-api-key</code>
               </pre>
             </li>
-            <li>Save the file and restart BuildWise. Online, add it to the hosting site's environment variables and redeploy.</li>
+            <li>Save the file and restart BuildWise.</li>
           </ol>
           <p className="mt-3 text-xs text-muted">
             Keep the real key in the backend only. Do not paste it into this page, frontend code, or a commit.
-            Each suggestion is a request billed to the Anthropic account that owns the key.
+            Free-tier usage is subject to Google's quotas and data-use terms.
           </p>
         </div>
       </div>
@@ -208,7 +208,7 @@ export default function BudgetAdvicePage() {
   const titles = new Map(estimations.map((e) => [`${e.title} (#${e.id})`, e.id]))
   const result = saved.data?.latest
   const pageError = error || saved.error || cost.error
-  const needsApiKey = Boolean(pageError && /ANTHROPIC_API_KEY/i.test(pageError))
+  const needsApiKey = Boolean(pageError && /GEMINI_API_KEY/i.test(pageError))
   const chosen = estimationId ?? result?.estimationId ?? estimations[0]?.id
   const chosenTitle = [...titles].find(([, value]) => value === chosen)?.[0]
 
@@ -294,7 +294,7 @@ export default function BudgetAdvicePage() {
             </h2>
             <p className="mt-2 mb-6 max-w-xl text-muted">
               {estimations.length
-                ? 'BuildWise prices your estimation with marketplace products, then asks Claude to explain the result. The items, quantities, prices and seller names are sent to Anthropic for this.'
+                ? 'BuildWise prices your estimation with marketplace products, then asks Gemini to explain the result. The items, quantities, prices and seller names are sent to Google for this.'
                 : 'The suggestion explains the expected cost of an estimation, so this project needs one first.'}
             </p>
             {estimations.length ? (
