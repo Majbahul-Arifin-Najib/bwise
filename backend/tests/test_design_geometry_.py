@@ -68,7 +68,7 @@ def test_bedroom_without_a_window():
     layout = design()
     first = layout["floors"][1]
     first["openings"] = [o for o in first["openings"] if not (o["kind"] == "window" and o["at"] == 50)]
-    assert g.errors(layout, 30, 50) == []  # not a hard problem, so it is not sent back to Claude
+    assert g.errors(layout, 30, 50) == []  # not a hard problem, so it is not sent back to the AI
     check = next(c for c in g.check(layout, BRIEF, 30, 50) if c["title"].startswith("Bedrooms, study"))
     assert check["state"] == "no" and "Bedroom 2 (Floor 1)" in check["detail"]
 

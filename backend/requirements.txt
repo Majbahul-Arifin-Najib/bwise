@@ -8,5 +8,4 @@ google-genai==3.9.0
 openpyxl==3.1.5
 defusedxml==0.7.1
 pydantic>=2.9,<3
-anthropic==2.18.0
 ezdxf==1.4.5

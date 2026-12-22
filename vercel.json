@@ -24,7 +24,7 @@
       "buildCommand": "rm -rf shared && cp -R ../shared shared",
       "functions": {
         "**/*.py": {
-          "maxDuration": 120,
+          "maxDuration": 300,
           "excludeFiles": "{tests/**,.venv/**,instance/**,**/*.db,.env,.env.*}"
         }
       }

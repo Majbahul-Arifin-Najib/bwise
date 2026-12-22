@@ -1,12 +1,13 @@
 """AI 3D design suggestion for a project (feature 3.7).
 
-The project manager fills in a brief. Claude suggests a layout, BuildWise checks it and sends the
-hard problems back to Claude to fix (at most twice), then works out the walls, sizes, furniture,
+The project manager fills in a brief. Gemini suggests a layout, BuildWise checks it and sends the
+hard problems back to Gemini to fix (at most twice), then works out the walls, sizes, furniture,
 checks and quantities itself. Only the latest suggestion per project is kept.
 """
 import io
 import math
 import re
+import time
 
 from flask import Blueprint, jsonify, request, send_file
 from sqlalchemy import delete, select
@@ -20,7 +21,7 @@ from .validation import read_design_brief
 
 bp = Blueprint("designs", __name__, url_prefix="/api/projects/<code>/design")
 MAX_FIXES = 2
-# Generous limits on what Claude sends back, so a runaway answer cannot slow the server down.
+# Generous limits on what the AI sends back, so a runaway answer cannot slow the server down.
 MAX_FLOORS, MAX_ROOMS, MAX_OPENINGS, MAX_WHY = 8, 80, 200, 6
 LIMIT_FT = 200.0  # plots are at most 100 ft, so anything past 200 ft is nonsense
 
@@ -37,7 +38,7 @@ def _text(value, limit):
 
 
 def tidy(design):
-    """Claude's design with lengths capped, numbers rounded to 0.01 ft and text trimmed."""
+    """The AI's design with lengths capped, numbers rounded to 0.01 ft and text trimmed."""
     number = _number
     floors = []
     for floor in design.get("floors", [])[:MAX_FLOORS]:
@@ -91,13 +92,15 @@ def suggest(code):
     brief = read_design_brief()
     width, depth = brief["width"], brief["depth"]
 
-    design, model = design_ai_.suggest_design(brief)
+    # Every AI call for this suggestion shares one time limit, so the request ends before the host stops it.
+    deadline = time.monotonic() + design_ai_.TIME_BUDGET_SECONDS
+    design, model = design_ai_.suggest_design(brief, deadline=deadline)
     design = tidy(design)
     problems = design_geometry_.errors(design, width, depth)
     tries, stopped = 1, False
     while problems and tries <= MAX_FIXES:
         try:
-            fixed, model = design_ai_.suggest_design(brief, problems=problems, previous=design)
+            fixed, model = design_ai_.suggest_design(brief, problems=problems, previous=design, deadline=deadline)
         except design_ai_.AiUnavailable:
             # Keep the design we have; the checks show what is still wrong.
             stopped = True

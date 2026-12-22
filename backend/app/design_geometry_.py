@@ -1,6 +1,6 @@
 """Walls, clear sizes, furniture, checks and quantities for an AI design suggestion (feature 3.7).
 
-Pure functions with no Flask or database, so they are easy to test. Claude only suggests where the
+Pure functions with no Flask or database, so they are easy to test. The AI only suggests where the
 rooms, doors and windows go; everything this file returns is worked out by BuildWise itself.
 
 Units are feet. x runs along the front of the building, y from the front (road side) to the back,
@@ -309,7 +309,7 @@ def _describe(opening):
 
 
 def errors(design, width, depth):
-    """The hard problems only, as short sentences to send back to Claude."""
+    """The hard problems only, as short sentences to send back to the AI."""
     problems = []
     for report in analyse(design, width, depth):
         name = report["name"]

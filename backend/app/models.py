@@ -461,7 +461,7 @@ class DesignSuggestion(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
     brief: Mapped[dict] = mapped_column(db.JSON)
-    # Claude's layout, exactly as it came back.
+    # The AI's layout, as it came back (tidied).
     design: Mapped[dict] = mapped_column(db.JSON)
     # Walls, clear sizes, furniture and quantities, worked out by BuildWise from the layout.
     geometry: Mapped[dict] = mapped_column(db.JSON)

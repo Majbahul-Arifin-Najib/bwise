@@ -60,15 +60,14 @@ and Google may use free-tier prompts to improve its products.
 ### AI 3D design suggestion
 
 Open a project and choose **AI 3D Design**. Fill in the brief (plot size, floors, flats, bedrooms, parking and
-extras) and choose **Suggest a design**. Claude suggests where the rooms, doors and windows go; BuildWise checks
-the layout, sends hard mistakes back to Claude to fix (at most twice), and works out the walls, clear sizes,
-furniture and material quantities itself. Everything else in the app works without AI. To turn it on, either:
+extras) and choose **Suggest a design**. Gemini suggests where the rooms, doors and windows go; BuildWise checks
+the layout, sends hard mistakes back to Gemini to fix (at most twice), and works out the walls, clear sizes,
+furniture and material quantities itself. Everything else in the app works without AI. It uses the same
+`GEMINI_API_KEY` as the budget suggestions above, and the model in `GEMINI_FALLBACK_MODEL` (or
+`GEMINI_DESIGN_MODEL`, if you set it).
 
-- sign in once with `ant auth login` (the Anthropic CLI), or
-- add `ANTHROPIC_API_KEY=your-key` to `backend/.env`.
-
-Then restart the app. Each suggestion is a paid request to Anthropic (up to three when mistakes are sent back to
-be fixed), and it sends the brief, including the notes you type, to Anthropic. It can take a few minutes.
+Each suggestion makes one Gemini request, plus up to two more when mistakes are sent back to be fixed, all counted
+against the free-tier quota. It sends the brief, including the notes you type, to Google. It can take a few minutes.
 
 The layout is a concept, not a structural design. Have an architect and an engineer check it before building.
 
@@ -116,8 +115,7 @@ Variables** add:
 | `DATABASE_URL` | The Neon address from step 1 |
 | `SECRET_KEY` | A new random value: `python3 -c "import secrets; print(secrets.token_hex(32))"` |
 | `COOKIE_SECURE` | `1` |
-| `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL` | As in `backend/.env`, for AI budget suggestions |
-| `ANTHROPIC_API_KEY` | Optional, for the AI 3D design |
+| `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL` | As in `backend/.env`, for AI budget suggestions and the AI 3D design |
 
 Choose **Deploy**. Every push to `main` deploys again. Log in with the sample accounts and the password
 from step 2.
@@ -156,7 +154,7 @@ and rebuilt on this app's login, database and offers. Their code is in `backend/
 `MyRequirementsPage.jsx`, `NearbySellersPage.jsx` and `BestSellersPage.jsx`, with `src/components/RequirementForm.jsx`,
 `SellersMap.jsx`, `SellerReviews.jsx` and `Stars.jsx`. The map uses OpenStreetMap, so it needs the internet.
 
-The design code (3.7) is in `backend/app/designs_.py` (API), `design_ai_.py` (the Claude request), `design_geometry_.py`
+The design code (3.7) is in `backend/app/designs_.py` (API), `design_ai_.py` (the Gemini request), `design_geometry_.py`
 (walls, sizes, checks and quantities, no AI) and `design_dxf_.py` (the AutoCAD file), and in
 `src/pages/DesignPage_.jsx`, `src/components/DesignViewer3D_.jsx` and `src/components/FloorPlanCad_.jsx`.
 Member-1's own files (the 3D design feature) end in an underscore, such as `DesignPage_.jsx`, so they are easy to tell apart.

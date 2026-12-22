@@ -413,8 +413,8 @@ export default function DesignPage() {
                 <Box size={44} className="text-muted" aria-hidden="true" />
                 <h2 className="mt-5 text-xl font-bold">No design yet</h2>
                 <p className="mt-2 max-w-xl text-muted">
-                  Fill in the brief and choose Suggest a design. BuildWise sends the brief to Claude, an AI model by
-                  Anthropic, which suggests where the rooms, doors and windows go. BuildWise then checks the layout and
+                  Fill in the brief and choose Suggest a design. BuildWise sends the brief to Gemini, an AI model by
+                  Google, which suggests where the rooms, doors and windows go. BuildWise then checks the layout and
                   works out the walls, sizes, furniture and materials itself, and shows it in 3D and as a CAD plan.
                 </p>
               </Card>
