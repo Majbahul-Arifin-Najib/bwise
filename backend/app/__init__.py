@@ -1,4 +1,5 @@
 import os
+import re
 from datetime import timedelta
 
 from dotenv import load_dotenv
@@ -29,6 +30,12 @@ class ApiError(Exception):
 
 
 def _database_url(url):
+    # Settings pasted into a hosting dashboard often keep quotes or a "psql '...'" around the address.
+    url = (url or "").strip()
+    found = re.search(r"postgres(?:ql)?://[^\s'\"`]+", url)
+    if found:
+        url = found.group(0)
+    url = url.strip("'\"")
     # SQLAlchemy needs the driver named; hosts usually hand out a plain postgres:// URL.
     for prefix in ("postgres://", "postgresql://"):
         if url.startswith(prefix):
@@ -44,7 +51,7 @@ def create_app(config=None):
         SQLALCHEMY_DATABASE_URI=_database_url(
             config.get("DATABASE_URL") or os.environ.get("DATABASE_URL", "")
         ),
-        SECRET_KEY=config.get("SECRET_KEY") or os.environ.get("SECRET_KEY", ""),
+        SECRET_KEY=(config.get("SECRET_KEY") or os.environ.get("SECRET_KEY", "")).strip().strip("'\""),
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE") == "1",
